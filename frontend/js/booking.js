@@ -1,0 +1,11 @@
+async function checkout(){
+ const demo= new URLSearchParams(location.search).get("demo")==="1";
+ const timer=document.querySelector("#timer");let seconds=300;const tick=()=>{seconds--;if(timer)timer.textContent=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");if(seconds<=0){clearInterval(interval);toast("Reservation window expired")}};const interval=setInterval(tick,1000);if(timer)timer.textContent="5:00";
+ const form=document.querySelector("#payForm");if(!form)return;
+ if(demo){const data=JSON.parse(sessionStorage.getItem("seatlock_demo_booking")||"null");if(!data){document.querySelector("#checkoutSummary").textContent="No movie booking found. Please choose a movie and seats first.";form.querySelector("button").disabled=true;return}
+ document.querySelector("#checkoutSummary").innerHTML=`<strong>${data.movie}</strong><p>Seats: ${data.seats.join(", ")}</p><b>₹${Number(data.total).toLocaleString("en-IN")}</b>`;
+ form.onsubmit=e=>{e.preventDefault();clearInterval(interval);const ref="SL"+Date.now().toString().slice(-8);sessionStorage.setItem("seatlock_booking",JSON.stringify({reference:ref,movie:data.movie,seats:data.seats,total:data.total,paymentMethod:document.querySelector("#method").value,demo:true}));sessionStorage.removeItem("seatlock_demo_booking");location.href="booking-success.html"};return}
+ const tokens=JSON.parse(sessionStorage.getItem("seatlock_tokens")||"[]"),u=requireUser();form.onsubmit=async e=>{e.preventDefault();try{let result;for(const lock of tokens){result=await api("/bookings/confirm",{method:"POST",body:JSON.stringify({token:lock.token,userId:u.id,paymentMethod:document.querySelector("#method").value})})}clearInterval(interval);sessionStorage.setItem("seatlock_booking",JSON.stringify(result));location.href="booking-success.html"}catch(err){toast(err.message)}};
+}
+async function loadMyBookings(){const root=document.querySelector("#bookingList");if(!root)return;try{const u=requireUser(),data=await api("/bookings/user/"+u.id);root.innerHTML=data.map(b=>`<div class="card"><h3>${b.reference}</h3><p>${b.event?.title||"Event"} · ${b.status}</p><b>₹${b.total}</b></div>`).join("")||'<p class="muted">No bookings yet.</p>'}catch(e){toast(e.message)}}
+if(document.querySelector("#payForm"))checkout();if(document.querySelector("#bookingList"))loadMyBookings();
